@@ -1,4 +1,5 @@
 const { getDb } = require('../config/db');
+const { ObjectId } = require('mongodb');
 
 exports.createBlog = async (req, res) => {
   try {
@@ -36,19 +37,24 @@ exports.getBlogs = async (req, res) => {
     }
 }
 
-exports.getBlogById = async (req, res)=> {
+exports.getBlogById = async (req, res) => {
     const db = getDb();
-    const blog = await db.collection('blogs').findOne({ _id: req.params.id });
+
+    const blog = await db.collection('blogs').findOne({
+      _id: new ObjectId(req.params.id)
+    });
+
     if (!blog) {
-        return res.status(404).json({ message: 'Blog not found' });
+      return res.status(404).json({ message: 'Blog not found' });
     }
+
     res.status(200).json(blog);
-}
+};
 
 exports.updateBlog = async (req, res) => {
     const db = getDb();
     const dbresult = await db.collection('blogs').updateOne(
-        { _id: req.params.id },
+        { _id: new ObjectId(req.params.id) },
         { $set: req.body }
     )
 
@@ -60,7 +66,7 @@ exports.updateBlog = async (req, res) => {
 
 exports.deleteBlog = async (req, res) => {
     const db = getDb();
-    const dbresult = await db.collection('blogs').deleteOne({ _id: req.params.id });    
+    const dbresult = await db.collection('blogs').deleteOne({ _id: new ObjectId(req.params.id) });    
     if  (dbresult.deletedCount === 0) {
         return res.status(404).json({ message: 'Blog not found' });
     }
