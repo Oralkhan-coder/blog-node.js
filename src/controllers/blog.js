@@ -1,6 +1,17 @@
 const { getDb } = require('../config/db');
 const { ObjectId } = require('mongodb');
 
+const ALLOWED_FIELDS = ['title', 'body', 'author'];
+
+const validateBlogBody = (body) => {
+    const keys = Object.keys(body);
+    const invalidFields = keys.filter(key => !ALLOWED_FIELDS.includes(key));
+    if (invalidFields.length > 0) {
+        return { valid: false, message: `Unexpected fields: ${invalidFields.join(', ')}` };
+    }
+    return { valid: true };
+};
+
 exports.createBlog = async (req, res) => {
   try {
     const db = getDb();
@@ -10,6 +21,11 @@ exports.createBlog = async (req, res) => {
     }
     if (!req.body.body) {
       return res.status(400).json({ message: 'Body is required' });
+    }
+
+    const validation = validateBlogBody(req.body);
+    if (!validation.valid) {
+        return res.status(400).json({ message: validation.message });
     }
 
     const blog = {
@@ -38,37 +54,74 @@ exports.getBlogs = async (req, res) => {
 }
 
 exports.getBlogById = async (req, res) => {
-    const db = getDb();
+    try {
+        const db = getDb();
 
-    const blog = await db.collection('blogs').findOne({
-      _id: new ObjectId(req.params.id)
-    });
+        if (!ObjectId.isValid(req.params.id)) {
+            return res.status(400).json({ message: 'Invalid Blog ID format' });
+        }
 
-    if (!blog) {
-      return res.status(404).json({ message: 'Blog not found' });
+        const blog = await db.collection('blogs').findOne({
+            _id: new ObjectId(req.params.id)
+        });
+
+        if (!blog) {
+            return res.status(404).json({ message: 'Blog not found' });
+        }
+
+        res.status(200).json(blog);
+    } catch (err) {
+        res.status(500).json({ message: err.message });
     }
-
-    res.status(200).json(blog);
 };
 
 exports.updateBlog = async (req, res) => {
-    const db = getDb();
-    const dbresult = await db.collection('blogs').updateOne(
-        { _id: new ObjectId(req.params.id) },
-        { $set: req.body }
-    )
+    try {
+        const db = getDb();
 
-    if (dbresult.matchedCount === 0) {
-        return res.status(404).json({ message: 'Blog not found' });
+        if (!ObjectId.isValid(req.params.id)) {
+            return res.status(400).json({ message: 'Invalid Blog ID format' });
+        }
+
+        if (Object.keys(req.body).length === 0) {
+            return res.status(400).json({ message: 'Request body cannot be empty' });
+        }
+
+        const validation = validateBlogBody(req.body);
+        if (!validation.valid) {
+            return res.status(400).json({ message: validation.message });
+        }
+
+        const updateData = { ...req.body, updatedAt: new Date() };
+
+        const dbresult = await db.collection('blogs').updateOne(
+            { _id: new ObjectId(req.params.id) },
+            { $set: updateData }
+        );
+
+        if (dbresult.matchedCount === 0) {
+            return res.status(404).json({ message: 'Blog not found' });
+        }
+        res.status(200).json({ message: 'Blog updated successfully' });
+    } catch (err) {
+        res.status(500).json({ message: err.message });
     }
-    res.status(200).json({ message: 'Blog updated successfully' });
 }
 
 exports.deleteBlog = async (req, res) => {
-    const db = getDb();
-    const dbresult = await db.collection('blogs').deleteOne({ _id: new ObjectId(req.params.id) });    
-    if  (dbresult.deletedCount === 0) {
-        return res.status(404).json({ message: 'Blog not found' });
+    try {
+        const db = getDb();
+
+        if (!ObjectId.isValid(req.params.id)) {
+            return res.status(400).json({ message: 'Invalid Blog ID format' });
+        }
+
+        const dbresult = await db.collection('blogs').deleteOne({ _id: new ObjectId(req.params.id) });    
+        if  (dbresult.deletedCount === 0) {
+            return res.status(404).json({ message: 'Blog not found' });
+        }
+        res.status(200).json({ message: 'Blog deleted successfully' });
+    } catch (err) {
+        res.status(500).json({ message: err.message });
     }
-    res.status(200).json({ message: 'Blog deleted successfully' });
 }
